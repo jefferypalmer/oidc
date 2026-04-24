@@ -224,6 +224,9 @@ func CopyRequestObjectToAuthRequest(authReq *oidc.AuthRequest, requestObject *oi
 	if requestObject.CodeChallengeMethod != "" {
 		authReq.CodeChallengeMethod = requestObject.CodeChallengeMethod
 	}
+	if len(requestObject.Resource) > 0 {
+		authReq.Resource = requestObject.Resource
+	}
 	authReq.RequestParam = ""
 }
 

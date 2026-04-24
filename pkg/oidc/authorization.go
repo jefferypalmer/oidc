@@ -87,6 +87,14 @@ type AuthRequest struct {
 	CodeChallenge       string              `json:"code_challenge" schema:"code_challenge"`
 	CodeChallengeMethod CodeChallengeMethod `json:"code_challenge_method" schema:"code_challenge_method"`
 
+	// Resource carries one or more resource indicators per RFC 8707 §2.
+	// The parameter may appear multiple times on the wire; each value is an
+	// absolute URI identifying a protected resource the issued access token
+	// will be used with. The library performs no semantic validation here —
+	// consumers enforce allow-lists, URI syntax, and audience computation
+	// upstream. Mirrors the existing TokenExchangeRequest.Resource pattern.
+	Resource []string `json:"resource,omitempty" schema:"resource"`
+
 	// RequestParam enables OIDC requests to be passed in a single, self-contained parameter (as JWT, called Request Object)
 	RequestParam string `schema:"request"`
 }

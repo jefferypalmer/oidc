@@ -1619,3 +1619,28 @@ func TestBuildAuthResponseCallbackURL(t *testing.T) {
 		})
 	}
 }
+
+// TestCopyRequestObjectToAuthRequest_Resource pins the RFC 8707 resource
+// carry-forward when a Request Object (RFC 9101) supplies `resource` values.
+// Mirrors the conditional-copy pattern already used for other slice fields
+// (Prompt, UILocales, ACRValues).
+func TestCopyRequestObjectToAuthRequest_Resource(t *testing.T) {
+	t.Run("copies when non-empty", func(t *testing.T) {
+		authReq := &oidc.AuthRequest{Resource: []string{"https://keep.example.com"}}
+		reqObj := &oidc.RequestObject{
+			AuthRequest: oidc.AuthRequest{
+				Resource: []string{"https://api.example.com", "https://mcp.example.com"},
+			},
+		}
+		op.CopyRequestObjectToAuthRequest(authReq, reqObj)
+		assert.Equal(t, []string{"https://api.example.com", "https://mcp.example.com"}, authReq.Resource)
+	})
+
+	t.Run("leaves existing value alone when request object is empty", func(t *testing.T) {
+		existing := []string{"https://keep.example.com"}
+		authReq := &oidc.AuthRequest{Resource: existing}
+		reqObj := &oidc.RequestObject{AuthRequest: oidc.AuthRequest{}}
+		op.CopyRequestObjectToAuthRequest(authReq, reqObj)
+		assert.Equal(t, existing, authReq.Resource)
+	})
+}
