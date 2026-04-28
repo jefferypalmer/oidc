@@ -88,11 +88,51 @@ type AuthRequest struct {
 	CodeChallengeMethod CodeChallengeMethod `json:"code_challenge_method" schema:"code_challenge_method"`
 
 	// Resource carries one or more resource indicators per RFC 8707 §2.
-	// The parameter may appear multiple times on the wire; each value is an
-	// absolute URI identifying a protected resource the issued access token
-	// will be used with. The library performs no semantic validation here —
-	// consumers enforce allow-lists, URI syntax, and audience computation
-	// upstream. Mirrors the existing TokenExchangeRequest.Resource pattern.
+	//
+	// Each value MUST be an absolute URI (RFC 3986) identifying a
+	// protected resource the issued access token will be presented to;
+	// authorization servers populate the access token's "aud" (audience)
+	// claim from these values so resource servers can detect token
+	// confusion (RFC 8707 §1).
+	//
+	// The parameter may appear multiple times on the wire when the
+	// client wants the same access token to authorize calls to several
+	// resources. Wire form (URL-encoded):
+	//   resource=https%3A%2F%2Fapi-a.example.com&resource=https%3A%2F%2Fapi-b.example.com
+	// JSON form: ["https://api-a.example.com", "https://api-b.example.com"].
+	//
+	// Library scope: this struct field captures the wire value as-is.
+	// The op (authorization server) and rp (relying party) packages do
+	// not enforce allow-listing, URI syntax, or audience computation —
+	// downstream authorization servers (e.g. Zitadel) own that logic
+	// per RFC 8707 §2.2 (allow-list, URI syntax) and §2.3 (audience
+	// computation, refresh narrowing). The pattern mirrors the existing
+	// TokenExchangeRequest.Resource field, which has been in this
+	// library since RFC 8693 support landed.
+	//
+	// Example — requesting an authorization code scoped to two APIs:
+	//
+	//	req := &oidc.AuthRequest{
+	//		ClientID:     "client-123",
+	//		RedirectURI:  "https://app.example.com/cb",
+	//		ResponseType: oidc.ResponseTypeCode,
+	//		Scopes:       oidc.SpaceDelimitedArray{"openid", "profile"},
+	//		Resource: []string{
+	//			"https://api-a.example.com",
+	//			"https://api-b.example.com",
+	//		},
+	//		CodeChallenge:       challenge,
+	//		CodeChallengeMethod: oidc.CodeChallengeMethodS256,
+	//	}
+	//
+	// On the resource-server side, validate the audience claim before
+	// trusting any access token issued for a resource indicator:
+	//
+	//	claims, err := verifier.Verify(ctx, accessToken)
+	//	if err != nil { return err }
+	//	if !claims.Audience.Contains("https://api-a.example.com") {
+	//		return errors.New("audience mismatch")
+	//	}
 	Resource []string `json:"resource,omitempty" schema:"resource"`
 
 	// RequestParam enables OIDC requests to be passed in a single, self-contained parameter (as JWT, called Request Object)

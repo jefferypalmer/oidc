@@ -19,8 +19,8 @@ The RP is certified for the [basic](https://www.certification.openid.net/plan-de
 Whenever possible we tried to reuse / extend existing packages like `OAuth2 for Go`.
 
 > [!NOTE]
-> We currently have limited availability for feature reviews: 
-https://github.com/zitadel/oidc/discussions/785
+> We currently have limited availability for feature reviews:
+> https://github.com/zitadel/oidc/discussions/785
 
 ## Basic Overview
 
@@ -77,14 +77,13 @@ CLIENT_ID=web CLIENT_SECRET=secret ISSUER=http://oidc.local:9998/ SCOPES="openid
 
 > Note: Usernames are suffixed with the hostname (`test-user@localhost` or `test-user@oidc.local`)
 
-
 ### Build Tags
 
 The library uses build tags to enable or disable features. The following build tags are available:
 
 | Build Tag | Description                                                                                                                                                              |
-|-----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `no_otel`  | Disables the OTel instrumentation, which is enabled by default. This is useful if you do not want to use OTel or if you want to use a different instrumentation library. |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `no_otel` | Disables the OTel instrumentation, which is enabled by default. This is useful if you do not want to use OTel or if you want to use a different instrumentation library. |
 
 ### Server configuration
 
@@ -130,8 +129,17 @@ Here is json equivalent for one of the default users
 | PKCE                 | yes           | yes             | [RFC 7636][8]                                |
 | Token Exchange       | yes           | yes             | [RFC 8693][9]                                |
 | Device Authorization | yes           | yes             | [RFC 8628][10]                               |
+| Resource Indicators  | yes (wire)    | yes (wire)      | [RFC 8707][13]                               |
 | mTLS                 | not yet       | not yet         | [RFC 8705][11]                               |
 | Back-Channel Logout  | not yet       | yes             | OpenID Connect [Back-Channel Logout][12] 1.0 |
+
+> **RFC 8707 Resource Indicators (wire support):** the `oidc.AuthRequest`
+> and `oidc.TokenExchangeRequest` types both carry a `Resource []string`
+> field that round-trips through URL form (`resource=<URI>` repeatable)
+> and JSON. The library does not enforce allow-listing, URI syntax, or
+> audience computation — those are policy decisions that downstream
+> authorization servers own per RFC 8707 §2.2 / §2.3. See the godoc on
+> `oidc.AuthRequest.Resource` for usage examples.
 
 [1]: https://openid.net/specs/openid-connect-core-1_0.html#CodeFlowAuth "3.1. Authentication using the Authorization Code Flow"
 [2]: https://openid.net/specs/openid-connect-core-1_0.html#ImplicitFlowAuth "3.2. Authentication using the Implicit Flow"
@@ -145,6 +153,7 @@ Here is json equivalent for one of the default users
 [10]: https://www.rfc-editor.org/rfc/rfc8628.html "OAuth 2.0 Device Authorization Grant"
 [11]: https://www.rfc-editor.org/rfc/rfc8705.html "OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens"
 [12]: https://openid.net/specs/openid-connect-backchannel-1_0.html "OpenID Connect Back-Channel Logout 1.0 incorporating errata set 1"
+[13]: https://www.rfc-editor.org/rfc/rfc8707.html "Resource Indicators for OAuth 2.0"
 
 ## Contributors
 

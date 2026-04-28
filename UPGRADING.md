@@ -5,13 +5,69 @@ All commands are executed from the root of the project that imports oidc package
 on non-GNU systems, such as MacOS.
 Alternatively, GNU sed can be installed on such systems. (`coreutils` package?).
 
+## V3.x — `oidc.AuthRequest.Resource` (RFC 8707) added
+
+A new `Resource []string` field on `oidc.AuthRequest` carries the RFC
+8707 `resource` parameter on `/authorize` requests. The change is
+**purely additive** — no consumer code needs to change to pick up this
+release; the field defaults to `nil` (omitted from URL form and JSON).
+
+### Why upgrade
+
+Authorization servers that honor `resource` (such as Zitadel) populate
+the issued access token's `aud` claim from this field, enabling per-API
+token scoping. If you've been working around the absence of this field
+by stuffing audience values into a custom parameter or query string,
+you can switch to the standard parameter:
+
+```go
+import "github.com/zitadel/oidc/v3/pkg/oidc"
+
+req := &oidc.AuthRequest{
+    ClientID:     "client-123",
+    RedirectURI:  "https://app.example.com/cb",
+    ResponseType: oidc.ResponseTypeCode,
+    Scopes:       oidc.SpaceDelimitedArray{"openid", "profile"},
+    Resource: []string{
+        "https://api-a.example.com",
+        "https://api-b.example.com",
+    },
+    CodeChallenge:       challenge,
+    CodeChallengeMethod: oidc.CodeChallengeMethodS256,
+}
+// schema-encode req → URL params on the /authorize redirect.
+// schema-decode the same shape on the AS side.
+```
+
+The field round-trips through both URL form (`resource=<URI>`,
+repeatable) and JSON (`"resource": ["..."]`). It mirrors the existing
+`TokenExchangeRequest.Resource` field, so RP and AS code that already
+understands the token-exchange surface needs no new abstractions.
+
+### What this library does NOT do
+
+The op (authorization server) and rp (relying party) packages do not
+enforce allow-listing, URI syntax, or audience computation. RFC 8707
+§2.2 (operator allow-list, URI syntax checks) and §2.3 (audience
+computation, refresh narrowing) are policy decisions owned by the
+downstream authorization server. The library only carries the wire
+value through the request/response cycle.
+
+### Backward compatibility
+
+Existing requests without the `resource` parameter continue to work
+unchanged — the field is `omitempty` on JSON and absent from the URL
+form when nil. Server-side code that does `RequestObjectFromValues` or
+`AuthRequestFromValues` decodes either shape transparently. No `sed`
+script step is required for this release.
+
 ## V2 to V3
 
 **TL;DR** at the [bottom](#full-script) of this chapter is a full `sed` script
 containing all automatic steps at once.
 
-
 As first steps we will:
+
 1. Download the latest v3 module;
 2. Replace imports in all Go files;
 3. Tidy the module file;
@@ -196,7 +252,6 @@ find . -type f -name '*.go' | xargs sed -i \
     -e 's/profile\.NewJWTProfileTokenSourceFromKeyFile(/profile.NewJWTProfileTokenSourceFromKeyFile(context.TODO(), /g'
 ```
 
-
 ### client/rp
 
 ```go
@@ -237,7 +292,6 @@ find . -type f -name '*.go' | xargs sed -i \
 
 Users that called `tokens.Extra("id_token").(string)` and a subsequent `VerifyTokens` to get the claims, no longer need to do this. The ID token is verified (when present) by `RefreshTokens` already.
 
-
 #### Userinfo
 
 1. A context must be passed as first argument;
@@ -253,7 +307,6 @@ find . -type f -name '*.go' | xargs sed -i \
 #### UserinfoCallback
 
 `UserinfoCallback` has an additional type argument for the `UserInfo` object. Typically, the type argument can be inferred by the compiler, by the function that is passed. The actual code update cannot be done by a simple `sed` script and depends on how the caller implemented the function.
-
 
 #### IDTokenVerifier
 
@@ -319,6 +372,7 @@ It should migrate most of the code in a repository to a more-or-less compilable 
 using defaults such as `context.TODO()` where possible.
 
 Warnings:
+
 - Again, this is written for **GNU sed** not the posix variant.
 - Assumes imports that use the package names, not aliases.
 - Do this on a project with version control (e.g. Git), that allows you to rollback if things went wrong.
